@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 9 – GI Functions | Class Game</title>
+<style>
+  :root {
+    --navy: #0d2b5e; --blue: #1a5cad; --lightblue: #3a82d4;
+    --accent: #e8a020; --green: #1e8a3c; --red: #c0392b;
+    --bg: #f0f4fb; --card: #ffffff; --text: #1a1a2e;
+    --muted: #6b7a99; --border: #ccd6f0;
+    --shadow: 0 4px 20px rgba(13,43,94,0.12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  header {
+    background: linear-gradient(135deg, var(--navy) 0%, var(--blue) 100%);
+    color: white; padding: 14px 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.3); position: sticky; top: 0; z-index: 100;
+  }
+  header h1 { font-size: 1.1rem; font-weight: 700; }
+  header p  { font-size: .78rem; opacity: .8; margin-top: 2px; }
+  .score-badge { background: var(--accent); color: #1a1a00; border-radius: 20px; padding: 6px 18px; font-weight: 700; font-size: .95rem; min-width: 90px; text-align: center; }
+
+  .tabs { display: flex; gap: 8px; padding: 18px 24px 0; border-bottom: 2px solid var(--border); background: white; flex-wrap: wrap; }
+  .tab-btn { padding: 10px 22px; border: none; border-radius: 8px 8px 0 0; cursor: pointer; font-size: .9rem; font-weight: 600; color: var(--muted); background: var(--bg); transition: all .2s; border-bottom: 3px solid transparent; }
+  .tab-btn:hover { color: var(--blue); background: #e5edfb; }
+  .tab-btn.active { color: var(--navy); background: white; border-bottom: 3px solid var(--accent); }
+
+  .section { display: none; padding: 28px 24px; max-width: 960px; margin: 0 auto; }
+  .section.active { display: block; }
+
+  /* ── FLASHCARDS ── */
+  .fc-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
+  .fc-header h2 { font-size: 1.2rem; color: var(--navy); }
+  .fc-cat-select { padding: 8px 14px; border: 2px solid var(--border); border-radius: 8px; font-size: .9rem; color: var(--navy); background: white; cursor: pointer; }
+  .fc-progress { text-align: center; color: var(--muted); font-size: .88rem; margin-bottom: 14px; }
+  .fc-progress span { font-weight: 700; color: var(--blue); }
+  .card-scene { width: 100%; max-width: 680px; height: 300px; margin: 0 auto 24px; perspective: 1200px; cursor: pointer; }
+  .card-inner { width: 100%; height: 100%; position: relative; transform-style: preserve-3d; transition: transform .55s cubic-bezier(.4,0,.2,1); }
+  .card-scene.flipped .card-inner { transform: rotateY(180deg); }
+  .card-face { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px 32px; box-shadow: var(--shadow); text-align: center; }
+  .card-front { background: linear-gradient(140deg, var(--navy) 0%, var(--blue) 100%); color: white; }
+  .card-back  { background: white; border: 2px solid var(--border); color: var(--text); transform: rotateY(180deg); }
+  .card-label { font-size: .72rem; text-transform: uppercase; letter-spacing: 1.5px; opacity: .65; margin-bottom: 14px; }
+  .card-front .card-label { color: #a8c4f0; }
+  .card-term { font-size: 1.5rem; font-weight: 700; line-height: 1.3; }
+  .card-category { margin-top: 12px; padding: 4px 14px; border-radius: 20px; font-size: .75rem; background: rgba(255,255,255,.15); color: white; }
+  .card-def { font-size: .97rem; line-height: 1.6; color: var(--text); }
+  .card-tap-hint { text-align: center; font-size: .8rem; color: var(--muted); margin-bottom: 20px; }
+  .fc-controls { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .fc-known-count { text-align: center; font-size: .85rem; margin-top: 8px; color: var(--muted); }
+  .fc-known-count b { color: var(--green); }
+
+  /* ── QUIZ ── */
+  .quiz-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
+  .quiz-counter { font-size: .9rem; color: var(--muted); }
+  .quiz-counter span { font-weight: 700; color: var(--navy); }
+  .progress-bar-wrap { background: var(--border); border-radius: 20px; height: 8px; margin-bottom: 24px; overflow: hidden; }
+  .progress-bar { height: 100%; border-radius: 20px; background: var(--accent); transition: width .4s; }
+  .question-card { background: white; border-radius: 18px; padding: 28px; box-shadow: var(--shadow); margin-bottom: 20px; }
+  .q-badge { display: inline-block; padding: 3px 12px; border-radius: 20px; font-size: .75rem; font-weight: 700; text-transform: uppercase; background: #e8f0fe; color: var(--blue); margin-bottom: 14px; }
+  .q-stem { font-size: 1.05rem; line-height: 1.6; font-weight: 500; }
+  .options { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
+  .option { padding: 14px 18px; border-radius: 12px; border: 2px solid var(--border); cursor: pointer; font-size: .93rem; line-height: 1.45; background: white; transition: all .18s; display: flex; align-items: flex-start; gap: 12px; text-align: left; }
+  .option:hover:not(.locked) { border-color: var(--lightblue); background: #f0f5ff; }
+  .option.correct { border-color: var(--green); background: #e8f7ed; color: var(--green); }
+  .option.wrong   { border-color: var(--red);   background: #fdecea; color: var(--red); }
+  .option.locked  { cursor: default; }
+  .option-letter  { min-width: 28px; height: 28px; border-radius: 50%; background: var(--border); color: var(--navy); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: .82rem; flex-shrink: 0; transition: all .18s; }
+  .option.correct .option-letter { background: var(--green); color: white; }
+  .option.wrong   .option-letter { background: var(--red);   color: white; }
+  .explanation { background: #f0f6ff; border-left: 4px solid var(--blue); border-radius: 0 10px 10px 0; padding: 16px 18px; font-size: .9rem; line-height: 1.55; color: var(--navy); margin-top: 16px; display: none; }
+  .explanation.show { display: block; }
+  .quiz-nav { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+  .result-screen { text-align: center; background: white; border-radius: 20px; padding: 48px 32px; box-shadow: var(--shadow); display: none; }
+  .result-screen.show { display: block; }
+  .result-emoji { font-size: 4rem; margin-bottom: 16px; }
+  .result-score { font-size: 3rem; font-weight: 800; color: var(--navy); }
+  .result-label { font-size: 1.1rem; color: var(--muted); margin: 8px 0 24px; }
+  .result-breakdown { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; margin: 20px 0; }
+  .rb-item { padding: 14px 24px; border-radius: 14px; font-size: .9rem; font-weight: 600; min-width: 100px; }
+  .rb-correct { background: #e8f7ed; color: var(--green); }
+  .rb-wrong   { background: #fdecea; color: var(--red); }
+  .rb-total   { background: #e8f0fe; color: var(--blue); }
+
+  /* ── DIAGNOSE IT ── */
+  .dx-intro { background: white; border-radius: 14px; padding: 20px 24px; margin-bottom: 22px; box-shadow: var(--shadow); border-left: 4px solid var(--accent); }
+  .dx-intro h3 { color: var(--navy); margin-bottom: 8px; }
+  .dx-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 10px; }
+  .dx-step { background: var(--bg); border-radius: 10px; padding: 12px 14px; font-size: .85rem; line-height: 1.45; }
+  .dx-step-num { font-weight: 800; color: var(--accent); font-size: 1.1rem; margin-bottom: 4px; }
+  .dx-case { background: white; border-radius: 18px; padding: 28px; box-shadow: var(--shadow); margin-bottom: 20px; }
+  .dx-patient { font-size: .88rem; color: var(--muted); margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px dashed var(--border); }
+  .dx-symptoms { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
+  .symptom-chip { background: #e8f0fe; color: var(--blue); border-radius: 20px; padding: 6px 14px; font-size: .85rem; font-weight: 600; }
+  .symptom-chip.red   { background: #fdecea; color: var(--red); }
+  .symptom-chip.green { background: #e8f7ed; color: var(--green); }
+  .dx-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  @media(max-width:500px){ .dx-choices { grid-template-columns: 1fr; } }
+  .dx-choice { padding: 13px 16px; border-radius: 10px; border: 2px solid var(--border); background: white; cursor: pointer; font-size: .9rem; font-weight: 500; transition: all .18s; text-align: left; }
+  .dx-choice:hover:not(.locked) { border-color: var(--lightblue); background: #f0f5ff; }
+  .dx-choice.correct { border-color: var(--green); background: #e8f7ed; color: var(--green); font-weight: 700; }
+  .dx-choice.wrong   { border-color: var(--red);   background: #fdecea; color: var(--red);   font-weight: 700; }
+  .dx-feedback { background: #f0f6ff; border-left: 4px solid var(--blue); border-radius: 0 10px 10px 0; padding: 14px 16px; font-size: .9rem; line-height: 1.5; color: var(--navy); display: none; margin-bottom: 14px; }
+  .dx-feedback.show { display: block; }
+  .dx-nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  .dx-counter { font-size: .88rem; color: var(--muted); }
+
+  /* ── MATCH GAME ── */
+  .match-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; flex-wrap: wrap; gap: 10px; }
+  .match-header h2 { font-size: 1.2rem; color: var(--navy); }
+  .match-timer { background: var(--navy); color: white; border-radius: 10px; padding: 8px 18px; font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .match-instructions { background: #fff8e6; border-radius: 10px; padding: 12px 16px; font-size: .88rem; color: #7a4f00; margin-bottom: 18px; border-left: 3px solid var(--accent); }
+  .match-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin-bottom: 18px; }
+  .match-card { background: white; border: 2px solid var(--border); border-radius: 12px; padding: 13px; min-height: 76px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: .83rem; line-height: 1.4; cursor: pointer; transition: all .18s; font-weight: 500; }
+  .match-card:hover:not(.matched):not(.locked) { border-color: var(--lightblue); background: #f0f5ff; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(26,92,173,.15); }
+  .match-card.selected  { border-color: var(--accent); background: #fff8e6; box-shadow: 0 0 0 3px rgba(232,160,32,.3); }
+  .match-card.matched   { border-color: var(--green); background: #e8f7ed; color: var(--green); cursor: default; opacity: .75; }
+  .match-card.shake     { animation: shake .35s ease; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+  .match-score { text-align: center; font-size: .9rem; color: var(--muted); margin-bottom: 8px; }
+  .match-complete { text-align: center; background: white; border-radius: 16px; padding: 36px 24px; box-shadow: var(--shadow); display: none; }
+  .match-complete.show { display: block; }
+
+  /* ── SHARED BUTTONS ── */
+  .btn { padding: 10px 24px; border: none; border-radius: 10px; cursor: pointer; font-size: .9rem; font-weight: 700; transition: all .18s; }
+  .btn-primary { background: var(--blue); color: white; }
+  .btn-primary:hover { background: var(--navy); }
+  .btn-accent  { background: var(--accent); color: #1a1a00; }
+  .btn-accent:hover { background: #d4910e; }
+  .btn-outline { background: white; color: var(--navy); border: 2px solid var(--border); }
+  .btn-outline:hover { border-color: var(--blue); background: #f0f5ff; }
+  .btn-green   { background: var(--green); color: white; }
+  .btn-green:hover { background: #166630; }
+  .btn-red     { background: var(--red); color: white; }
+  .btn-red:hover { background: #922b21; }
+  .btn:disabled { opacity: .4; cursor: default; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🍽️ Chapter 9 – GI Functions</h1>
+    <p>Interactive Class Review Game</p>
+  </div>
+  <div class="score-badge" id="totalScore">Score: 0</div>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="showTab('flashcards', this)">🃏 Flashcards</button>
+  <button class="tab-btn" onclick="showTab('quiz', this)">❓ Quiz</button>
+  <button class="tab-btn" onclick="showTab('diagnose', this)">🔬 Diagnose It</button>
+  <button class="tab-btn" onclick="showTab('match', this)">🔗 Match Game</button>
+</div>
+
+<!-- ═══════════════════ FLASHCARDS ═══════════════════ -->
+<div id="flashcards" class="section active">
+  <div class="fc-header">
+    <h2>🃏 Flashcards</h2>
+    <select class="fc-cat-select" id="fcCatSelect" onchange="fcFilterCat()">
+      <option value="all">All Categories</option>
+      <option value="Upper GI">Upper GI</option>
+      <option value="Lower GI">Lower GI</option>
+      <option value="Hepatobiliary">Hepatobiliary</option>
+      <option value="GI Cancer">GI Cancer</option>
+      <option value="Aging">Aging Changes</option>
+    </select>
+  </div>
+  <p class="fc-progress">Card <span id="fcNum">1</span> of <span id="fcTotal">1</span> &nbsp;|&nbsp; Category: <span id="fcCatLabel">All</span></p>
+  <div class="card-scene" id="cardScene" onclick="flipCard()">
+    <div class="card-inner" id="cardInner">
+      <div class="card-face card-front">
+        <div class="card-label">Term</div>
+        <div class="card-term" id="fcTerm">—</div>
+        <div class="card-category" id="fcCat">—</div>
+      </div>
+      <div class="card-face card-back">
+        <div class="card-label">Definition</div>
+        <div class="card-def" id="fcDef">—</div>
+      </div>
+    </div>
+  </div>
+  <p class="card-tap-hint">👆 Click card to flip · Use buttons to navigate</p>
+  <div class="fc-controls">
+    <button class="btn btn-outline" onclick="fcPrev()">← Prev</button>
+    <button class="btn btn-red"   onclick="fcMarkUnknown()">✗ Still Learning</button>
+    <button class="btn btn-green" onclick="fcMarkKnown()">✓ Got It</button>
+    <button class="btn btn-outline" onclick="fcNext()">Next →</button>
+  </div>
+  <div class="fc-known-count">Known: <b id="fcKnown">0</b> / <span id="fcKnownOf">0</span></div>
+</div>
+
+<!-- ═══════════════════ QUIZ ═══════════════════ -->
+<div id="quiz" class="section">
+  <div class="quiz-header">
+    <div>
+      <h2 style="font-size:1.2rem;color:var(--navy)">❓ Clinical Quiz</h2>
+      <div class="quiz-counter">Question <span id="qNum">1</span> of <span id="qTotal">20</span></div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center">
+      <span style="font-size:.88rem;color:var(--muted)">✓ <b id="qCorrect">0</b> &nbsp; ✗ <b id="qWrong">0</b></span>
+      <button class="btn btn-outline" onclick="restartQuiz()" style="font-size:.8rem;padding:6px 14px">↺ Restart</button>
+    </div>
+  </div>
+  <div class="progress-bar-wrap"><div class="progress-bar" id="qProgressBar" style="width:0%"></div></div>
+
+  <div id="quizArea">
+    <div class="question-card" id="questionCard">
+      <div class="q-badge" id="qBadge">Clinical Vignette</div>
+      <div class="q-stem" id="qStem"></div>
+      <div class="options" id="optionsDiv"></div>
+      <div class="explanation" id="explanation"></div>
+    </div>
+    <div class="quiz-nav">
+      <button class="btn btn-outline" onclick="quizPrev()" id="btnPrev" disabled>← Prev</button>
+      <button class="btn btn-primary" onclick="quizNext()" id="btnNext" disabled>Next →</button>
+    </div>
+  </div>
+
+  <div class="result-screen" id="resultScreen">
+    <div class="result-emoji" id="resultEmoji">🎉</div>
+    <div class="result-score" id="resultScore">0/20</div>
+    <div class="result-label" id="resultLabel"></div>
+    <div class="result-breakdown">
+      <div class="rb-item rb-correct">✓ Correct: <span id="rbCorrect">0</span></div>
+      <div class="rb-item rb-wrong">✗ Wrong: <span id="rbWrong">0</span></div>
+      <div class="rb-item rb-total">Total: <span id="rbTotal">0</span></div>
+    </div>
+    <button class="btn btn-accent" onclick="restartQuiz()" style="margin-top:10px">Play Again ↺</button>
+  </div>
+</div>
+
+<!-- ═══════════════════ DIAGNOSE IT ═══════════════════ -->
+<div id="diagnose" class="section">
+  <div class="dx-intro">
+    <h3>🔬 Diagnose It — Clinical Case Challenge</h3>
+    <p style="font-size:.88rem;color:var(--muted);margin-top:6px">Read the patient vignette and key findings, then choose the correct GI diagnosis.</p>
+    <div class="dx-steps">
+      <div class="dx-step"><div class="dx-step-num">1</div>Read the case carefully</div>
+      <div class="dx-step"><div class="dx-step-num">2</div>Review the key findings</div>
+      <div class="dx-step"><div class="dx-step-num">3</div>Select your diagnosis</div>
+      <div class="dx-step"><div class="dx-step-num">4</div>Learn from the explanation</div>
+    </div>
+  </div>
+
+  <div class="dx-case" id="dxCase">
+    <div class="dx-patient" id="dxPatient"></div>
+    <div class="dx-symptoms" id="dxSymptoms"></div>
+    <div class="dx-choices" id="dxChoices"></div>
+    <div class="dx-feedback" id="dxFeedback"></div>
+    <div class="dx-nav">
+      <span class="dx-counter">Case <span id="dxNum">1</span> of <span id="dxTotal">10</span> &nbsp;|&nbsp; Score: <span id="dxScore">0</span></span>
+      <button class="btn btn-primary" onclick="dxNext()" id="dxNextBtn" disabled>Next Case →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════ MATCH GAME ═══════════════════ -->
+<div id="match" class="section">
+  <div class="match-header">
+    <h2>🔗 Match Game</h2>
+    <div class="match-timer" id="matchTimer">0:00</div>
+  </div>
+  <div class="match-instructions">
+    Match each GI term on the left with its correct description on the right. Click a term, then click its match!
+  </div>
+  <div class="match-score">Matched: <b id="matchCount">0</b> / <b id="matchTotal">0</b> &nbsp;|&nbsp; Mistakes: <b id="matchMistakes">0</b></div>
+  <div class="match-grid" id="matchGrid"></div>
+  <div style="text-align:center;margin-bottom:16px">
+    <button class="btn btn-outline" onclick="initMatch()" style="font-size:.85rem">↺ New Round</button>
+  </div>
+  <div class="match-complete" id="matchComplete">
+    <div style="font-size:3rem;margin-bottom:12px">🏆</div>
+    <div style="font-size:1.8rem;font-weight:800;color:var(--navy);margin-bottom:8px">Round Complete!</div>
+    <div id="matchFinalTime" style="font-size:1.1rem;color:var(--muted);margin-bottom:20px"></div>
+    <button class="btn btn-accent" onclick="initMatch()">Play Again ↺</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+// SHARED
+// ═══════════════════════════════════════════════════
+let totalScore = 0;
+function addScore(n) {
+  totalScore += n;
+  document.getElementById('totalScore').textContent = 'Score: ' + totalScore;
+}
+function showTab(id, btn) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if (btn) btn.classList.add('active');
+}
+
+// ═══════════════════════════════════════════════════
+// FLASHCARD DATA
+// ═══════════════════════════════════════════════════
+const flashcards = [
+  // Upper GI
+  { term:"GERD", cat:"Upper GI", def:"Gastroesophageal reflux disease — retrograde flow of gastric contents into the esophagus due to lower esophageal sphincter (LES) dysfunction, causing heartburn, regurgitation, and chronic cough." },
+  { term:"Lower Esophageal Sphincter (LES)", cat:"Upper GI", def:"The muscular valve between the esophagus and stomach that prevents retrograde flow of gastric contents. Dysfunction leads to GERD; incompetence is the primary mechanism of reflux." },
+  { term:"Hiatal Hernia", cat:"Upper GI", def:"Protrusion of part of the stomach through the diaphragmatic hiatus into the thoracic cavity. The most common type (sliding) predisposes to GERD; associated with obesity and aging." },
+  { term:"Peptic Ulcer Disease (PUD)", cat:"Upper GI", def:"Erosion of the gastric or duodenal mucosa through the protective mucosal barrier. Caused by H. pylori infection and/or NSAID use; presents with epigastric pain, possible GI bleeding." },
+  { term:"H. pylori", cat:"Upper GI", def:"Helicobacter pylori — gram-negative bacterium that colonizes the gastric mucosa, disrupts the mucosal barrier, and is the leading cause of peptic ulcer disease and gastric cancer worldwide." },
+  { term:"Curling's Ulcer", cat:"Upper GI", def:"Duodenal stress ulcer specifically associated with major burn injuries. Occurs due to ischemia of the GI mucosa from massive fluid shifts and hypermetabolic response." },
+  { term:"Cushing's Ulcer", cat:"Upper GI", def:"Gastric or duodenal stress ulcer caused by traumatic brain injury or intracranial hypertension, due to vagal overstimulation increasing gastric acid secretion." },
+  { term:"Pyloric Stenosis", cat:"Upper GI", def:"Hypertrophy of the pyloric sphincter muscle causing gastric outlet obstruction in infants (typically 2–8 weeks old). Presents with non-bilious projectile vomiting and an olive-shaped RUQ mass." },
+  { term:"Esophageal Atresia", cat:"Upper GI", def:"Congenital failure of the esophagus to form a continuous passage. Often associated with tracheoesophageal fistula. Presents at birth with drooling, frothy secretions, and cyanosis with feeding." },
+  { term:"VACTERL Syndrome", cat:"Upper GI", def:"Constellation of congenital anomalies: Vertebral, Anal, Cardiac, Tracheoesophageal fistula/Esophageal atresia, Renal, and Limb defects. Cardiac evaluation is the most urgent priority." },
+  { term:"Cleft Palate", cat:"Upper GI", def:"Failure of the palatine processes to fuse during fetal development. Disrupts negative intraoral pressure needed for suckling, causing severe breastfeeding difficulty. Corrected surgically." },
+  { term:"Dysphagia", cat:"Upper GI", def:"Difficulty swallowing. May be oropharyngeal (CN V, IX, X, XII impairment — seen in stroke) or esophageal (obstruction or dysmotility). Progressive dysphagia from solids → liquids suggests malignancy." },
+  { term:"Achalasia", cat:"Upper GI", def:"Failure of the lower esophageal sphincter to relax during swallowing, combined with absent esophageal peristalsis. Causes progressive dysphagia, regurgitation, and weight loss." },
+  { term:"Vomiting — Metabolic Consequence", cat:"Upper GI", def:"Prolonged vomiting causes loss of HCl → metabolic alkalosis, hypokalemia, and hypochloremia. pH rises, bicarbonate increases, chloride falls — classic lab pattern." },
+  { term:"Barrett's Esophagus", cat:"Upper GI", def:"Metaplastic replacement of normal squamous esophageal epithelium with columnar epithelium, caused by chronic acid exposure from GERD. Precursor to esophageal adenocarcinoma." },
+  // Lower GI
+  { term:"Appendicitis", cat:"Lower GI", def:"Inflammation of the vermiform appendix, most often from luminal obstruction (fecalith or lymphoid hyperplasia) → bacterial overgrowth → ischemia. Classic: periumbilical pain migrating to RLQ, fever, leukocytosis." },
+  { term:"McBurney's Point", cat:"Lower GI", def:"Point 2/3 of the way from the umbilicus to the right anterior superior iliac spine. Maximal tenderness at this point is a classic sign of acute appendicitis." },
+  { term:"Peritonitis", cat:"Lower GI", def:"Inflammation of the peritoneum, often from appendiceal rupture or perforated viscus. Signs: board-like rigidity, rebound tenderness, fever, tachycardia, and hemodynamic instability." },
+  { term:"Crohn's Disease", cat:"Lower GI", def:"Transmural, granulomatous inflammatory bowel disease that can affect any part of the GI tract. Characterized by skip lesions, cobblestone mucosa, fistula formation, and risk of strictures." },
+  { term:"Ulcerative Colitis", cat:"Lower GI", def:"Mucosal inflammatory bowel disease limited to the colon. Begins in the rectum and extends proximally in a continuous pattern. Presents with bloody mucoid diarrhea, cramping, and urgency." },
+  { term:"Irritable Bowel Syndrome (IBS)", cat:"Lower GI", def:"Functional GI disorder characterized by chronic abdominal pain, bloating, and altered bowel habits without structural mucosal damage. No increased cancer risk; exacerbated by stress." },
+  { term:"Celiac Disease", cat:"Lower GI", def:"Autoimmune reaction to dietary gluten (wheat, barley, rye) causing villous atrophy in the small intestine. Leads to malabsorption of iron, B12, fat-soluble vitamins. Dx: tTG-IgA antibodies + biopsy." },
+  { term:"Diverticulitis", cat:"Lower GI", def:"Inflammation of a pre-existing colonic diverticulum, caused by microperforation and local contamination with retained fecal material. Presents with LLQ pain, fever, leukocytosis." },
+  { term:"Intestinal Obstruction", cat:"Lower GI", def:"Blockage of the intestinal lumen — mechanical (adhesion, hernia, tumor) or functional (paralytic ileus). Signs: colicky pain, distension, nausea/vomiting, absent flatus. Strangulation → constant pain + hemodynamic instability." },
+  { term:"Borborygmi", cat:"Lower GI", def:"Loud gurgling/rumbling bowel sounds caused by hyperperistalsis and fluid/gas movement in an obstructed bowel. An early sign of mechanical intestinal obstruction." },
+  { term:"Hirschsprung's Disease", cat:"Lower GI", def:"Congenital absence of ganglion cells (Meissner's and Auerbach's plexuses) in a segment of the colon, causing functional obstruction and failure to pass meconium within 48 hours of birth." },
+  // Hepatobiliary
+  { term:"Cholelithiasis", cat:"Hepatobiliary", def:"Gallstone formation in the gallbladder — the 3 F's risk: Fat, Forty, Female. Stones may be cholesterol (most common in the US) or pigment. Can obstruct the cystic or common bile duct." },
+  { term:"Acute Cholecystitis", cat:"Hepatobiliary", def:"Inflammation of the gallbladder from cystic duct obstruction by a gallstone. Presents with RUQ pain radiating to the right shoulder, fever, and leukocytosis after a fatty meal. Definitive Tx: laparoscopic cholecystectomy." },
+  { term:"Murphy's Sign", cat:"Hepatobiliary", def:"Inspiratory arrest during deep palpation of the RUQ (as the gallbladder descends into the examiner's hand). A positive sign is highly suggestive of acute cholecystitis." },
+  { term:"Hepatitis A", cat:"Hepatobiliary", def:"Fecal-oral transmission (contaminated food/water/shellfish). Incubation 2–6 weeks. Causes acute hepatitis that resolves completely without chronic infection. Vaccine-preventable." },
+  { term:"Four Phases of Acute Hepatitis", cat:"Hepatobiliary", def:"1. Incubation — virus replicates, no symptoms. 2. Pre-icteric (prodromal) — fatigue, nausea, RUQ pain. 3. Icteric — jaundice, dark urine, clay stools, pruritus. 4. Recovery — gradual resolution of symptoms." },
+  { term:"Cirrhosis", cat:"Hepatobiliary", def:"End-stage liver fibrosis replacing normal architecture. Causes portal hypertension, hypoalbuminemia, coagulopathy. Complications: ascites, varices, hepatic encephalopathy, hepatorenal syndrome, HCC." },
+  { term:"Ascites", cat:"Hepatobiliary", def:"Accumulation of fluid in the peritoneal cavity. In cirrhosis: caused by portal hypertension + hypoalbuminemia (low oncotic pressure). Signs: fluid wave, shifting dullness, distended abdomen." },
+  { term:"Hepatic Encephalopathy", cat:"Hepatobiliary", def:"Neuropsychiatric syndrome from elevated serum ammonia in liver failure. Ammonia-producing gut bacteria are the source. Treatment: lactulose (traps NH4⁺) + rifaximin (suppresses bacteria)." },
+  { term:"MASLD", cat:"Hepatobiliary", def:"Metabolic Dysfunction-Associated Steatotic Liver Disease (formerly NAFLD). Hepatic fat accumulation driven by insulin resistance → increased free fatty acid delivery to liver. Associated with obesity, T2DM." },
+  { term:"Acute Pancreatitis", cat:"Hepatobiliary", def:"Premature intrapancreatic activation of digestive enzymes causes autodigestion → edema, hemorrhage, necrosis. Top causes: gallstones (ampulla obstruction) and alcohol. Key lab: elevated lipase (>3× ULN)." },
+  { term:"Ampulla of Vater", cat:"Hepatobiliary", def:"Junction where the common bile duct and main pancreatic duct empty into the duodenum. Gallstone obstruction here causes obstructive jaundice AND/OR gallstone pancreatitis." },
+  // GI Cancer
+  { term:"Oral Cancer Risk Factors", cat:"GI Cancer", def:"Tobacco use and chronic alcohol consumption are the dominant risk factors for oral squamous cell carcinoma. Lesions may appear as painless white (leukoplakia) or red patches — biopsy any persistent lesion > 2 weeks." },
+  { term:"Esophageal Adenocarcinoma", cat:"GI Cancer", def:"Most common esophageal cancer in the US. Associated with Barrett's esophagus (chronic GERD) and obesity. Presents with progressive dysphagia (solids → liquids) and weight loss in the distal esophagus." },
+  { term:"Gastric Cancer Risk Factors", cat:"GI Cancer", def:"H. pylori infection (most important), high-salt diet, smoked/preserved foods, smoking, blood type A. Often presents late with vague dyspepsia, early satiety, weight loss, and anemia." },
+  { term:"Pancreatic Cancer", cat:"GI Cancer", def:"Highly lethal malignancy; most are ductal adenocarcinomas. Head lesions cause painless obstructive jaundice by compressing the common bile duct. Associated with smoking, chronic pancreatitis, and T2DM." },
+  { term:"Colorectal Cancer Screening", cat:"GI Cancer", def:"Screening begins at age 45 for average-risk individuals. Most colorectal cancers arise from adenomatous polyps (adenoma-to-carcinoma sequence over 10–15 years). Colonoscopy allows polyp removal to prevent progression." },
+  { term:"Hepatocellular Carcinoma (HCC)", cat:"GI Cancer", def:"Primary liver cancer most often arising in cirrhotic livers. Risk factors: chronic HBV/HCV, cirrhosis, alcohol, aflatoxin. Elevated AFP is a useful biomarker. Surveillance with ultrasound every 6 months in at-risk patients." },
+  // Aging
+  { term:"GI Changes with Aging", cat:"Aging", def:"Age-related GI changes include: ↓ saliva production, ↓ esophageal motility, ↓ gastric acid secretion (atrophic gastritis), ↓ intestinal motility (constipation), ↓ liver size and blood flow, ↓ pancreatic reserve." },
+  { term:"Atrophic Gastritis & B12 Deficiency", cat:"Aging", def:"Age-related atrophic gastritis destroys parietal cells → ↓ intrinsic factor → impaired vitamin B12 absorption in the terminal ileum → macrocytic (megaloblastic) anemia, peripheral neuropathy, glossitis." },
+  { term:"Diverticulosis in Aging", cat:"Aging", def:"Prevalence of colonic diverticula increases with age, affecting >60% of people over 80. Related to chronic low-fiber diet → elevated intraluminal pressure → mucosal herniation through weak points in the colonic wall." },
+];
+
+// ═══════════════════════════════════════════════════
+// FLASHCARD LOGIC
+// ═══════════════════════════════════════════════════
+let fcFiltered = [...flashcards];
+let fcIndex = 0;
+let fcKnownSet = new Set();
+
+function fcFilterCat() {
+  const val = document.getElementById('fcCatSelect').value;
+  fcFiltered = val === 'all' ? [...flashcards] : flashcards.filter(c => c.cat === val);
+  fcKnownSet = new Set();
+  fcIndex = 0;
+  fcRender();
+  document.getElementById('fcCatLabel').textContent = val === 'all' ? 'All' : val;
+}
+function fcRender() {
+  const c = fcFiltered[fcIndex];
+  document.getElementById('fcTerm').textContent = c.term;
+  document.getElementById('fcDef').textContent  = c.def;
+  document.getElementById('fcCat').textContent  = c.cat;
+  document.getElementById('fcNum').textContent  = fcIndex + 1;
+  document.getElementById('fcTotal').textContent = fcFiltered.length;
+  document.getElementById('fcKnown').textContent = fcKnownSet.size;
+  document.getElementById('fcKnownOf').textContent = fcFiltered.length;
+  document.getElementById('cardScene').classList.remove('flipped');
+}
+function flipCard() { document.getElementById('cardScene').classList.toggle('flipped'); }
+function fcNext() { fcIndex = (fcIndex + 1) % fcFiltered.length; fcRender(); }
+function fcPrev() { fcIndex = (fcIndex - 1 + fcFiltered.length) % fcFiltered.length; fcRender(); }
+function fcMarkKnown()   { fcKnownSet.add(fcIndex); addScore(1); fcRender(); fcNext(); }
+function fcMarkUnknown() { fcKnownSet.delete(fcIndex); fcRender(); fcNext(); }
+fcRender();
+
+// ═══════════════════════════════════════════════════
+// QUIZ DATA
+// ═══════════════════════════════════════════════════
+const allQuestions = [
+  { stem:"A 45-year-old obese woman reports 6 months of burning chest pain worsening after large meals and when lying down, accompanied by regurgitation of sour fluid and a chronic dry cough. Which pathophysiologic mechanism best explains her symptoms?",
+    opts:["H. pylori erosion of gastric mucosa allows acid to irritate the esophageal epithelium through direct mucosal barrier breakdown",
+          "Retrograde flow of gastric contents through a dysfunctional lower esophageal sphincter irritates the esophageal mucosa and triggers reflex cough",
+          "Delayed gastric emptying causes prolonged acid pooling in the stomach, overwhelming esophageal mucosal defense mechanisms over time",
+          "Bile reflux from the duodenum through the pylorus into the esophagus causes mucosal irritation independent of gastric acid secretion"],
+    ans:1, exp:"GERD is caused by LES dysfunction → retrograde gastric acid flow → esophageal mucosal injury and vagal cough reflex." },
+  { stem:"A 4-week-old male infant has forceful non-bilious projectile vomiting after every feeding, worsening over 2 weeks. An olive-shaped mass is palpable in the right upper quadrant. Why is the vomiting non-bilious in this condition?",
+    opts:["Duodenal obstruction distal to the ampulla of Vater prevents bile from ascending into the stomach with gastric contents",
+          "Biliary secretion is reflexively suppressed by vagal stimulation from repeated vomiting, reducing bile production significantly",
+          "Reduced pancreatic enzyme secretion prevents emulsification of bile, making the vomit appear non-bilious to observers",
+          "The hypertrophied pylorus obstructs gastric outflow proximal to the ampulla of Vater, so only gastric contents are vomited"],
+    ans:3, exp:"Pyloric stenosis: hypertrophied pylorus is PROXIMAL to the ampulla of Vater → bile cannot enter the vomit." },
+  { stem:"A 20-year-old woman presents with periumbilical pain that migrated to the right lower quadrant over 14 hours, nausea, low-grade fever, and WBC 13,800/μL. Which sequence of events best explains her appendicitis?",
+    opts:["Appendiceal lumen obstruction raises intraluminal pressure, promoting bacterial proliferation, ischemia, and localized peritoneal inflammation",
+          "Colonic bacteria seed the appendix hematogenously, causing direct transmural infection without prior obstruction of the lumen",
+          "Lymphoid hyperplasia in the terminal ileum compresses the appendiceal mesentery externally, reducing blood flow and causing ischemia",
+          "A fecalith migrates from the cecum into the appendix, causing chemical mucosal irritation that later progresses to bacterial superinfection"],
+    ans:0, exp:"Appendicitis classic pathway: obstruction (fecalith/lymphoid hyperplasia) → bacterial overgrowth → ischemia → inflammation → possible perforation." },
+  { stem:"A 24-year-old woman with 3-year history of Crohn's disease presents with feculent drainage from a perineal opening. Imaging confirms a fistula between a small bowel loop and the skin. Which Crohn's feature most directly predisposes to fistula formation?",
+    opts:["Mucosal ulceration confined to the epithelial surface creates drainage channels carrying serous fluid externally through the skin",
+          "Chronic mesenteric vasospasm causes full-thickness ischemic infarctions that eventually erode through to adjacent structures",
+          "Granulomatous inflammation in mesenteric lymph nodes creates suppurative tracts that migrate toward the skin surface",
+          "Transmural inflammation penetrates all bowel wall layers, allowing infection to burrow into adjacent tissues and form fistulas"],
+    ans:3, exp:"Crohn's is TRANSMURAL — full-thickness inflammation can penetrate to form fistulas to skin, bladder, or other bowel loops." },
+  { stem:"A 29-year-old man presents with 3 weeks of up to 18 bloody, mucus-containing stools per day. Colonoscopy shows continuous mucosal inflammation starting in the rectum extending to the splenic flexure, without skip lesions or granulomas. Which feature most clearly distinguishes this from Crohn's disease?",
+    opts:["Continuous mucosal-only inflammation originating in the rectum with no skip lesions, no transmural involvement, and no small bowel disease",
+          "Bloody diarrhea with mucus occurs exclusively in ulcerative colitis and never in Crohn's disease affecting the colon",
+          "Fever and leukocytosis during active flares are hallmarks of ulcerative colitis that do not occur in Crohn's disease",
+          "Rectal involvement combined with weight loss and anemia confirms ulcerative colitis over Crohn's disease definitively"],
+    ans:0, exp:"UC = continuous from rectum, mucosal only, no skip lesions, no granulomas, no ileal involvement — opposite of Crohn's transmural skip-lesion pattern." },
+  { stem:"A 7-year-old girl has failure to thrive, chronic diarrhea, abdominal distension, and iron-deficiency anemia despite adequate dietary iron intake. Tissue transglutaminase IgA antibodies are markedly elevated. Duodenal biopsy shows villous atrophy. Why does she have iron deficiency despite eating iron-rich foods?",
+    opts:["Parietal cell autoimmune destruction reduces intrinsic factor, indirectly impairing iron transport across the intestinal epithelium",
+          "Villous atrophy in the proximal small intestine dramatically reduces the absorptive mucosal surface area available for dietary iron",
+          "Immune-mediated inflammation triggers hepcidin overproduction, sequestering iron in macrophages and blocking intestinal iron transporters",
+          "Unabsorbed dietary fat binds iron ions in the intestinal lumen, forming insoluble complexes that cannot be absorbed proximally"],
+    ans:1, exp:"Iron is absorbed primarily in the duodenum and jejunum. Villous atrophy eliminates this surface area → iron malabsorption despite normal intake." },
+  { stem:"A 23-year-old unvaccinated woman develops fatigue, nausea, jaundice, and RUQ pain 4 weeks after eating raw shellfish. Her AST and ALT are markedly elevated. Which hepatitis virus is most consistent with this exposure history?",
+    opts:["Hepatitis B, transmitted percutaneously through shellfish contamination, with significant risk of chronic infection and cirrhosis",
+          "Hepatitis C, transmitted through food preparation surfaces, with a high risk of chronic liver disease and hepatocellular carcinoma",
+          "Hepatitis A, transmitted via the fecal-oral route through contaminated shellfish, typically resolving fully without chronic infection",
+          "Hepatitis E, transmitted through shellfish, associated with high rates of fulminant hepatic failure in immunocompromised patients"],
+    ans:2, exp:"Hepatitis A: fecal-oral, incubation 2–6 weeks, shellfish is a classic vector, self-limiting with no chronic carrier state." },
+  { stem:"A 55-year-old man with alcohol-associated cirrhosis has increasing abdominal distension, jaundice, and confusion. Serum albumin is 2.0 g/dL and INR is 2.6. Which mechanism best explains the development of his ascites?",
+    opts:["Hepatic artery narrowing from progressive fibrosis reduces sinusoidal perfusion, causing hydrostatic fluid to back up across the hepatic capsule",
+          "Portal hypertension combined with hypoalbuminemia lowers effective intravascular oncotic pressure, promoting fluid accumulation in the peritoneal space",
+          "Impaired bile production causes bilirubin to accumulate in liver sinusoids, increasing osmotic pressure and drawing fluid into the peritoneum",
+          "Renal vasoconstriction from sympathetic activation expands intravascular volume, forcing fluid from hepatic sinusoids into the peritoneum"],
+    ans:1, exp:"Cirrhosis → portal hypertension (↑ hydrostatic pressure) + low albumin (↓ oncotic pressure) → Starling imbalance → ascites." },
+  { stem:"A 44-year-old man with heavy alcohol use has sudden severe epigastric pain radiating to his back, nausea, vomiting, and serum lipase 12× the upper limit of normal. Which pathophysiologic event primarily causes the tissue destruction?",
+    opts:["Premature intrapancreatic activation of digestive enzymes triggers autodigestion of pancreatic tissue, causing edema, hemorrhage, and necrosis",
+          "Alcohol metabolites directly block exocrine secretion, causing ductal hypertension that forces digestive enzymes into the pericolic fat",
+          "Immune complex deposition in the pancreatic microvasculature triggers complement-mediated destruction of the acinar cells",
+          "Alcohol-induced vasospasm of the pancreatic arteries causes ischemia, which subsequently activates pancreatic enzyme precursors"],
+    ans:0, exp:"Acute pancreatitis: premature zymogen activation → trypsin auto-activates → cascade of pancreatic autodigestion → edema/hemorrhage/necrosis." },
+  { stem:"A 62-year-old male smoker with type 2 diabetes presents with progressive painless jaundice, weight loss, clay-colored stools, and dark urine over 8 weeks. CT shows a 3 cm mass in the head of the pancreas. Which mechanism accounts for his jaundice?",
+    opts:["The tumor invades hepatic parenchyma directly, impairing bilirubin conjugation by hepatocytes and causing unconjugated hyperbilirubinemia",
+          "The pancreatic head mass compresses the common bile duct, obstructing bile flow into the duodenum and causing bilirubin accumulation",
+          "Pancreatic enzyme leakage into the bloodstream directly damages hepatocytes, reducing their capacity to conjugate and excrete bilirubin",
+          "The tumor produces ectopic hormones that disrupt enterohepatic bile salt circulation, causing conjugated bilirubin to accumulate"],
+    ans:1, exp:"Pancreatic head mass → common bile duct compression → obstructive jaundice (conjugated) + acholic stool + dark urine." },
+  { stem:"A 47-year-old asymptomatic man asks about colorectal cancer screening. He has no family history. Which statement best explains the rationale for screening starting at age 45?",
+    opts:["Serum carcinoembryonic antigen reliably detects colorectal cancer before symptoms develop, making it the preferred first-line screening test",
+          "Colorectal cancer almost always produces visible rectal bleeding early in its course, and screening improves patient recognition of these signs",
+          "Most colorectal cancers arise from adenomatous polyps over many years; removing polyps during colonoscopy prevents progression to cancer",
+          "Routine colonoscopy simultaneously treats concurrent diverticulitis and IBD, which are the primary precursors to colorectal cancer"],
+    ans:2, exp:"Adenoma-to-carcinoma sequence takes 10–15 years; polypectomy during colonoscopy interrupts this progression — the key rationale for screening." },
+  { stem:"A 62-year-old man with 25-year untreated GERD presents with progressive dysphagia and 12-pound weight loss. Endoscopy reveals a distal esophageal mass. Which progression best links his GERD to cancer?",
+    opts:["Repeated acid mucosal injury led to Barrett's metaplasia and progressive dysplastic changes that evolved into adenocarcinoma over time",
+          "Chronic esophageal dysmotility from acid damage caused functional achalasia, creating a stagnant environment promoting carcinogenesis",
+          "Reflux-mediated chronic ischemia triggered squamous cell hyperplasia that transformed into squamous cell carcinoma over decades",
+          "Acid-induced esophageal spasm caused repetitive micro-tears, activating oncogenic pathways in the esophageal submucosal glands"],
+    ans:0, exp:"GERD → Barrett's esophagus (columnar metaplasia) → dysplasia → esophageal adenocarcinoma. This is the established sequence." },
+  { stem:"An 82-year-old woman has fatigue, paresthesias in her feet, and a smooth, red tongue. Labs show macrocytic anemia and low serum B12. Endoscopy confirms atrophic gastritis. Which mechanism explains her B12 deficiency?",
+    opts:["Reduced pancreatic enzyme secretion impairs release of protein-bound vitamin B12 from food in the gastric lumen before ileal absorption",
+          "Atrophic gastritis reduces parietal cell mass, decreasing intrinsic factor secretion required for vitamin B12 absorption in the terminal ileum",
+          "Decreased bile acid production impairs micelle formation, reducing fat-soluble vitamin absorption including intestinal vitamin B12",
+          "Impaired intestinal motility from aging causes small bowel bacterial overgrowth that competitively consumes dietary vitamin B12"],
+    ans:1, exp:"Atrophic gastritis → loss of parietal cells → ↓ intrinsic factor → impaired B12 absorption in terminal ileum → megaloblastic anemia + neuropathy." },
+  { stem:"A 60-year-old man with decompensated cirrhosis has increasing confusion. His family recently increased his dietary protein intake. He has asterixis and elevated serum ammonia. Which treatment most directly targets the mechanism causing his encephalopathy?",
+    opts:["Lactulose to acidify the colon and reduce ammonia absorption, combined with rifaximin to suppress ammonia-producing intestinal bacteria",
+          "Furosemide and spironolactone to reduce ascites volume and lower portal pressure that is driving excess ammonia production",
+          "Fresh frozen plasma to correct his coagulopathy and reduce gastrointestinal bleeding as a nitrogen source for encephalopathy",
+          "Non-selective beta-blocker therapy to lower portal hypertension and prevent variceal bleeding worsening the nitrogen burden"],
+    ans:0, exp:"Hepatic encephalopathy = ammonia accumulation. Lactulose traps NH4⁺ in colon; rifaximin suppresses urease-producing bacteria. Together they attack the source." },
+  { stem:"A 40-year-old woman presents after 5 days of severe vomiting. Labs show pH 7.51, bicarbonate 34 mEq/L, potassium 2.8 mEq/L, and chloride 86 mEq/L. Which disturbance best explains these findings?",
+    opts:["Metabolic acidosis with hyperkalemia from bicarbonate loss in vomitus and intracellular potassium release in response to acidemia",
+          "Metabolic alkalosis with hypokalemia and hypochloremia from repeated loss of hydrochloric acid–rich gastric secretions through vomiting",
+          "Respiratory alkalosis with electrolyte depletion from hyperventilation during vomiting episodes reducing arterial carbon dioxide",
+          "Mixed respiratory and metabolic alkalosis from diaphragmatic hyperventilation during vomiting and compensatory renal bicarbonate retention"],
+    ans:1, exp:"Vomiting expels HCl → ↓ H⁺ (alkalosis) + ↓ Cl⁻ (hypochloremia). Renal K⁺ wasting from aldosterone → hypokalemia. Classic metabolic alkalosis." },
+  { stem:"A 55-year-old man who smokes two packs per day and drinks heavily has a painless white thickening on the floor of the mouth that bleeds when touched and has been present 6 weeks. What is the most appropriate next step?",
+    opts:["Prescribe antifungal agents for probable oral candidiasis and schedule follow-up in 2 weeks to reassess the lesion",
+          "Refer the patient urgently for tissue biopsy, as persistent painless oral lesions with tobacco and alcohol use are suspicious for carcinoma",
+          "Recommend smoking cessation and alcohol reduction and re-examine the lesion in 3 months before deciding on further evaluation",
+          "Apply a topical corticosteroid for presumed inflammatory stomatitis and re-evaluate at the next scheduled dental appointment"],
+    ans:1, exp:"Painless oral lesion + tobacco + alcohol > 2 weeks = leukoplakia suspicious for oral squamous cell carcinoma. Biopsy urgently — never wait and watch." },
+  { stem:"A newborn has excessive drooling, frothy secretions, and cyanosis with the first feeding. A nasogastric tube meets resistance at 10 cm. Which syndrome should be suspected and what requires urgent evaluation?",
+    opts:["VACTERL syndrome, which includes vertebral, anal, cardiac, tracheoesophageal, renal, and limb anomalies; cardiac evaluation is the most urgent priority",
+          "CHARGE syndrome, which includes coloboma, heart defects, and choanal atresia; evaluate for choanal obstruction as the most urgent anomaly",
+          "Down syndrome due to trisomy 21, associated with duodenal atresia; evaluate urgently for intestinal obstruction and cardiac septal defects",
+          "Turner syndrome due to 45,X karyotype, occasionally associated with esophageal atresia; evaluate urgently for aortic coarctation"],
+    ans:0, exp:"Esophageal atresia → suspect VACTERL. At least 3 of the 7 anomalies must be present. Cardiac defects are the most common and most immediately life-threatening." },
+  { stem:"A 27-year-old woman has 2 years of cramping, bloating, alternating diarrhea and constipation, and mucus-containing stool (never bloody). Colonoscopy and labs are normal. She asks about cancer risk. Which response is most accurate?",
+    opts:["Her condition carries a moderately elevated colorectal cancer risk and requires surveillance colonoscopy every 5 years",
+          "Her symptoms may progress to ulcerative colitis over time, significantly elevating colorectal cancer risk if inflammation is uncontrolled",
+          "Her condition is associated with small bowel lymphoma due to chronic immune dysregulation, requiring periodic bowel imaging",
+          "Her condition causes no structural intestinal damage and does not increase cancer risk, distinguishing it functionally from IBD"],
+    ans:3, exp:"IBS = functional disorder: no mucosal injury, no malignant potential. This is a key distinguishing feature from inflammatory bowel disease (UC/Crohn's)." },
+  { stem:"A 30-year-old unvaccinated man develops jaundice, dark urine, clay-colored stools, and intense pruritus 5 weeks after drinking untreated water abroad. His liver enzymes are markedly elevated. Which phase of acute hepatitis is he in?",
+    opts:["Icteric phase — jaundice, dark urine, clay-colored stools, and pruritus from impaired bilirubin metabolism and biliary excretion",
+          "Pre-icteric (prodromal) phase — fatigue, nausea, anorexia, and RUQ discomfort before jaundice has appeared clinically",
+          "Incubation phase — virus actively replicating in the liver while the patient remains entirely asymptomatic and anicteric",
+          "Recovery phase — jaundice gradually resolving and liver enzyme levels returning progressively toward normal baseline"],
+    ans:0, exp:"Icteric phase hallmarks: jaundice + dark urine (conjugated bilirubin in urine) + clay/acholic stool (no bilirubin reaching gut) + pruritus." },
+  { stem:"A 35-year-old woman with celiac disease has been on a strict gluten-free diet for 1 year. Her tTG-IgA antibodies are now negative but she still has bloating and diarrhea specifically after dairy products. What most likely explains this?",
+    opts:["Refractory celiac disease due to T-cell lymphoma arising from chronically inflamed intestinal mucosal epithelium despite dietary elimination",
+          "Inadvertent gluten cross-contamination from shared utensils or mislabeled products causing ongoing mucosal injury despite reported adherence",
+          "Microscopic colitis developing as a separate autoimmune complication independently causing her gastrointestinal symptoms after dairy",
+          "Secondary lactose intolerance from residual villous atrophy impairing brush-border lactase activity in the proximal small intestine"],
+    ans:3, exp:"Negative tTG-IgA confirms no active gluten exposure. Residual villous atrophy → lactase deficiency → secondary lactose intolerance despite dietary adherence." },
+];
+
+// ═══════════════════════════════════════════════════
+// QUIZ LOGIC
+// ═══════════════════════════════════════════════════
+let qIndex = 0, qCorrect = 0, qWrong = 0, qAnswered = [];
+
+function initQuiz() {
+  qIndex = 0; qCorrect = 0; qWrong = 0;
+  qAnswered = new Array(allQuestions.length).fill(null);
+  document.getElementById('resultScreen').classList.remove('show');
+  document.getElementById('quizArea').style.display = '';
+  renderQuestion();
+}
+
+function renderQuestion() {
+  const q = allQuestions[qIndex];
+  document.getElementById('qNum').textContent = qIndex + 1;
+  document.getElementById('qTotal').textContent = allQuestions.length;
+  document.getElementById('qCorrect').textContent = qCorrect;
+  document.getElementById('qWrong').textContent = qWrong;
+  document.getElementById('qProgressBar').style.width = ((qIndex / allQuestions.length) * 100) + '%';
+  document.getElementById('qBadge').textContent = 'Clinical Vignette ' + (qIndex + 1);
+  document.getElementById('qStem').textContent = q.stem;
+
+  const od = document.getElementById('optionsDiv');
+  od.innerHTML = '';
+  const letters = ['A','B','C','D'];
+  q.opts.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'option';
+    btn.innerHTML = `<span class="option-letter">${letters[i]}</span><span>${opt}</span>`;
+    if (qAnswered[qIndex] !== null) {
+      btn.classList.add('locked');
+      if (i === q.ans) btn.classList.add('correct');
+      else if (i === qAnswered[qIndex]) btn.classList.add('wrong');
+    } else {
+      btn.onclick = () => selectAnswer(i);
+    }
+    od.appendChild(btn);
+  });
+
+  const exp = document.getElementById('explanation');
+  if (qAnswered[qIndex] !== null) {
+    exp.innerHTML = '<strong>Explanation:</strong> ' + q.exp;
+    exp.classList.add('show');
+  } else {
+    exp.classList.remove('show');
+  }
+
+  document.getElementById('btnPrev').disabled = qIndex === 0;
+  document.getElementById('btnNext').disabled = qAnswered[qIndex] === null;
+}
+
+function selectAnswer(i) {
+  const q = allQuestions[qIndex];
+  qAnswered[qIndex] = i;
+  if (i === q.ans) { qCorrect++; addScore(5); } else { qWrong++; }
+  renderQuestion();
+}
+
+function quizNext() {
+  if (qIndex < allQuestions.length - 1) { qIndex++; renderQuestion(); }
+  else showResults();
+}
+function quizPrev() { if (qIndex > 0) { qIndex--; renderQuestion(); } }
+
+function showResults() {
+  document.getElementById('quizArea').style.display = 'none';
+  const rs = document.getElementById('resultScreen');
+  rs.classList.add('show');
+  const pct = Math.round((qCorrect / allQuestions.length) * 100);
+  document.getElementById('resultScore').textContent = qCorrect + '/' + allQuestions.length;
+  document.getElementById('resultLabel').textContent = pct >= 80 ? '🏆 Excellent work!' : pct >= 60 ? '👍 Good effort! Review the missed questions.' : '📚 Keep studying — you\'ve got this!';
+  document.getElementById('resultEmoji').textContent = pct >= 80 ? '🎉' : pct >= 60 ? '👍' : '📚';
+  document.getElementById('rbCorrect').textContent = qCorrect;
+  document.getElementById('rbWrong').textContent = qWrong;
+  document.getElementById('rbTotal').textContent = allQuestions.length;
+  document.getElementById('qProgressBar').style.width = '100%';
+}
+function restartQuiz() { initQuiz(); }
+
+// ═══════════════════════════════════════════════════
+// DIAGNOSE IT DATA
+// ═══════════════════════════════════════════════════
+const dxCases = [
+  { patient:"45F • Obese • Non-smoker • 6-month history",
+    chips:[{t:"Burning chest pain after meals",c:""},{t:"Worsens lying down",c:""},{t:"Sour regurgitation",c:""},{t:"Chronic dry cough",c:""}],
+    choices:["GERD","Peptic Ulcer Disease","Hiatal Hernia (with no reflux)","Acute Cholecystitis"],
+    ans:0,
+    feedback:"<strong>GERD</strong>: postprandial burning, positional worsening, regurgitation, and vagal reflex cough are classic. The LES is dysfunctional → retrograde gastric acid flow." },
+  { patient:"4-week-old male infant • Progressive symptoms since birth",
+    chips:[{t:"Projectile non-bilious vomiting",c:""},{t:"After every feeding",c:""},{t:"Olive-shaped RUQ mass",c:""},{t:"Always male predominant",c:"green"}],
+    choices:["Pyloric Stenosis","Esophageal Atresia","Intussusception","Hirschsprung's Disease"],
+    ans:0,
+    feedback:"<strong>Pyloric Stenosis</strong>: hypertrophy of the pyloric sphincter → gastric outlet obstruction → non-bilious projectile vomiting (proximal to ampulla of Vater). Peak at 2–8 weeks, male predominant." },
+  { patient:"22F • Recently returned from international travel • Unvaccinated",
+    chips:[{t:"Jaundice",c:""},{t:"Dark urine",c:""},{t:"Clay-colored stools",c:""},{t:"Ate raw shellfish 4 weeks ago",c:""}],
+    choices:["Hepatitis A","Hepatitis B","Hepatitis C","Choledocholithiasis"],
+    ans:0,
+    feedback:"<strong>Hepatitis A</strong>: fecal-oral transmission, incubation 2–6 weeks, shellfish classic vector. Self-limiting, no chronic infection. Vaccine-preventable." },
+  { patient:"55M • Smoker • Heavy alcohol use",
+    chips:[{t:"Painless white oral lesion",c:"red"},{t:"Present >6 weeks",c:"red"},{t:"Bleeds when touched",c:"red"},{t:"Floor of mouth",c:""}],
+    choices:["Oral Squamous Cell Carcinoma","Oral Candidiasis","Aphthous Ulcer","Inflammatory Stomatitis"],
+    ans:0,
+    feedback:"<strong>Oral Cancer</strong>: persistent painless white lesion (leukoplakia) in a patient with tobacco + alcohol use >2 weeks requires urgent biopsy. Never treat empirically and wait." },
+  { patient:"29M • 3-week acute presentation • IBD workup",
+    chips:[{t:"Up to 18 bloody stools/day",c:"red"},{t:"Continuous inflammation from rectum",c:""},{t:"No skip lesions",c:""},{t:"No granulomas on biopsy",c:""}],
+    choices:["Ulcerative Colitis","Crohn's Disease","Infectious Colitis","Microscopic Colitis"],
+    ans:0,
+    feedback:"<strong>Ulcerative Colitis</strong>: continuous mucosal-only inflammation starting in the rectum, no skip lesions, no granulomas, no ileal involvement — all classic UC features distinguishing it from Crohn's." },
+  { patient:"46F • Post-fatty meal presentation",
+    chips:[{t:"Severe RUQ pain → right shoulder",c:"red"},{t:"Fever 38.1°C",c:""},{t:"Leukocytosis",c:""},{t:"Thickened gallbladder on US",c:""}],
+    choices:["Acute Cholecystitis","Cholelithiasis (uncomplicated)","Ascending Cholangitis","Acute Pancreatitis"],
+    ans:0,
+    feedback:"<strong>Acute Cholecystitis</strong>: gallstone obstructing the cystic duct → gallbladder wall inflammation → fever, leukocytosis, RUQ pain radiating to right shoulder. Tx: lap cholecystectomy." },
+  { patient:"62M • Smoker • Type 2 diabetes • 8-week history",
+    chips:[{t:"Painless progressive jaundice",c:"red"},{t:"Clay-colored stools",c:""},{t:"Dark urine",c:""},{t:"Unintentional weight loss",c:"red"}],
+    choices:["Pancreatic Head Cancer","Hepatocellular Carcinoma","Acute Cholangitis","Cirrhosis with Jaundice"],
+    ans:0,
+    feedback:"<strong>Pancreatic Cancer</strong>: head of pancreas tumor compresses the common bile duct → obstructive jaundice + acholic stool + dark urine. Painless jaundice + weight loss in a smoker = pancreatic cancer until proven otherwise." },
+  { patient:"44M • Heavy alcohol use • Acute presentation",
+    chips:[{t:"Severe epigastric pain → back",c:"red"},{t:"Relieves leaning forward",c:""},{t:"Nausea and vomiting",c:""},{t:"Lipase 12× upper limit of normal",c:"red"}],
+    choices:["Acute Pancreatitis","Peptic Ulcer Perforation","Aortic Dissection","Acute Cholecystitis"],
+    ans:0,
+    feedback:"<strong>Acute Pancreatitis</strong>: epigastric pain radiating to back + relief when leaning forward + markedly elevated lipase. Alcohol is a common cause via premature intrapancreatic enzyme activation → autodigestion." },
+  { patient:"20F • 2-year history of abdominal symptoms",
+    chips:[{t:"Intermittent cramping",c:""},{t:"Alternating diarrhea/constipation",c:""},{t:"Mucus-containing stool, no blood",c:""},{t:"Normal colonoscopy + labs",c:"green"}],
+    choices:["Irritable Bowel Syndrome","Ulcerative Colitis","Celiac Disease","Crohn's Disease"],
+    ans:0,
+    feedback:"<strong>IBS</strong>: normal structural workup + functional symptoms + stress-related pattern. Mucus without blood, no inflammation on colonoscopy, normal CRP — all point away from IBD and celiac." },
+  { patient:"67M • Long history of low-fiber diet",
+    chips:[{t:"Left lower quadrant pain",c:"red"},{t:"Fever",c:""},{t:"Leukocytosis",c:""},{t:"CT confirms inflamed diverticula",c:"red"}],
+    choices:["Acute Diverticulitis","Colorectal Cancer","Crohn's Colitis","Irritable Bowel Syndrome"],
+    ans:0,
+    feedback:"<strong>Diverticulitis</strong>: low-fiber diet → elevated intraluminal pressure → diverticula form → microperforation and retained fecal material → LLQ pain + fever + leukocytosis. CT is the gold standard for diagnosis." },
+];
+
+// ═══════════════════════════════════════════════════
+// DIAGNOSE IT LOGIC
+// ═══════════════════════════════════════════════════
+let dxIndex = 0, dxScore = 0;
+
+function dxRender() {
+  const c = dxCases[dxIndex];
+  document.getElementById('dxNum').textContent   = dxIndex + 1;
+  document.getElementById('dxTotal').textContent = dxCases.length;
+  document.getElementById('dxScore').textContent = dxScore;
+  document.getElementById('dxPatient').textContent = c.patient;
+
+  const sc = document.getElementById('dxSymptoms');
+  sc.innerHTML = c.chips.map(ch => `<span class="symptom-chip ${ch.c}">${ch.t}</span>`).join('');
+
+  const cc = document.getElementById('dxChoices');
+  cc.innerHTML = c.choices.map((ch, i) =>
+    `<button class="dx-choice" onclick="dxSelect(${i})">${ch}</button>`
+  ).join('');
+
+  document.getElementById('dxFeedback').classList.remove('show');
+  document.getElementById('dxFeedback').innerHTML = '';
+  document.getElementById('dxNextBtn').disabled = true;
+}
+
+function dxSelect(i) {
+  const c = dxCases[dxIndex];
+  const btns = document.querySelectorAll('.dx-choice');
+  btns.forEach(b => b.classList.add('locked'));
+  btns[c.ans].classList.add('correct');
+  if (i !== c.ans) { btns[i].classList.add('wrong'); } else { dxScore++; addScore(5); }
+  document.getElementById('dxScore').textContent = dxScore;
+  const fb = document.getElementById('dxFeedback');
+  fb.innerHTML = c.feedback;
+  fb.classList.add('show');
+  document.getElementById('dxNextBtn').disabled = false;
+}
+
+function dxNext() {
+  if (dxIndex < dxCases.length - 1) { dxIndex++; dxRender(); }
+  else {
+    document.getElementById('dxCase').innerHTML =
+      `<div style="text-align:center;padding:48px 24px">
+        <div style="font-size:3rem;margin-bottom:12px">🏆</div>
+        <div style="font-size:1.8rem;font-weight:800;color:var(--navy);margin-bottom:8px">All Cases Complete!</div>
+        <div style="font-size:1.1rem;color:var(--muted);margin-bottom:24px">You scored <b>${dxScore}/${dxCases.length}</b> correct diagnoses.</div>
+        <button class="btn btn-accent" onclick="dxRestart()">Play Again ↺</button>
+      </div>`;
+  }
+}
+
+function dxRestart() {
+  dxIndex = 0; dxScore = 0;
+  document.getElementById('dxCase').innerHTML = `
+    <div class="dx-patient" id="dxPatient"></div>
+    <div class="dx-symptoms" id="dxSymptoms"></div>
+    <div class="dx-choices" id="dxChoices"></div>
+    <div class="dx-feedback" id="dxFeedback"></div>
+    <div class="dx-nav">
+      <span class="dx-counter">Case <span id="dxNum">1</span> of <span id="dxTotal">10</span> &nbsp;|&nbsp; Score: <span id="dxScore">0</span></span>
+      <button class="btn btn-primary" onclick="dxNext()" id="dxNextBtn" disabled>Next Case →</button>
+    </div>`;
+  dxRender();
+}
+
+// ═══════════════════════════════════════════════════
+// MATCH GAME DATA
+// ═══════════════════════════════════════════════════
+const matchSets = [
+  [
+    {term:"GERD",          def:"Retrograde gastric contents through a dysfunctional lower esophageal sphincter"},
+    {term:"Crohn's Disease",def:"Transmural skip-lesion IBD that can form fistulas through the bowel wall"},
+    {term:"Pyloric Stenosis",def:"Hypertrophied pyloric sphincter causing non-bilious projectile vomiting in infants"},
+    {term:"Hepatitis A",    def:"Fecal-oral transmission; self-limiting with no chronic infection"},
+    {term:"Cirrhosis",      def:"End-stage liver fibrosis causing portal hypertension and hypoalbuminemia"},
+    {term:"Appendicitis",   def:"Luminal obstruction → bacterial overgrowth → RLQ pain, fever, leukocytosis"},
+    {term:"Celiac Disease", def:"Gluten-triggered villous atrophy causing nutrient malabsorption"},
+    {term:"Curling's Ulcer",def:"Duodenal stress ulcer specifically associated with major burn injuries"},
+  ],
+  [
+    {term:"Barrett's Esophagus", def:"Columnar metaplasia from chronic GERD; precursor to adenocarcinoma"},
+    {term:"Ulcerative Colitis",   def:"Continuous mucosal inflammation starting in the rectum, no skip lesions"},
+    {term:"Cholelithiasis",       def:"Gallstone formation associated with obesity, female sex, and high-cholesterol diet"},
+    {term:"Acute Pancreatitis",   def:"Premature enzyme activation causes autodigestion; lipase > 3× normal"},
+    {term:"Hepatic Encephalopathy",def:"Elevated ammonia causing neuropsychiatric dysfunction in liver failure"},
+    {term:"Diverticulitis",       def:"Microperforation of a diverticulum causing LLQ pain, fever, and leukocytosis"},
+    {term:"IBS",                  def:"Functional GI disorder with no structural damage or increased cancer risk"},
+    {term:"MASLD",                def:"Hepatic fat accumulation driven by insulin resistance, not alcohol"},
+  ],
+  [
+    {term:"Icteric Phase",        def:"Hepatitis phase: jaundice, dark urine, clay stools, pruritus"},
+    {term:"McBurney's Point",     def:"Maximal tenderness point at 2/3 from umbilicus to right ASIS in appendicitis"},
+    {term:"Ampulla of Vater",     def:"Junction of common bile duct and pancreatic duct; obstruction causes jaundice + pancreatitis"},
+    {term:"Borborygmi",           def:"Loud gurgling bowel sounds from hyperperistalsis in early intestinal obstruction"},
+    {term:"Hirschsprung's Disease",def:"Congenital absence of ganglion cells causing functional colon obstruction in newborns"},
+    {term:"Murphy's Sign",        def:"Inspiratory arrest during RUQ palpation; positive in acute cholecystitis"},
+    {term:"Ascites",              def:"Peritoneal fluid accumulation from portal hypertension + hypoalbuminemia in cirrhosis"},
+    {term:"VACTERL Syndrome",     def:"Vertebral, Anal, Cardiac, Tracheoesophageal, Renal, Limb congenital anomalies"},
+  ],
+];
+
+let matchRound = 0, matchSelected = null, matchMatchedCount = 0, matchMistakeCount = 0;
+let matchTimerInterval = null, matchStartTime = null;
+let matchCards = [];
+
+function initMatch() {
+  matchRound = (matchRound + 1) % matchSets.length;
+  const pairs = matchSets[matchRound];
+  matchMatchedCount = 0; matchMistakeCount = 0; matchSelected = null;
+  document.getElementById('matchCount').textContent = 0;
+  document.getElementById('matchTotal').textContent = pairs.length;
+  document.getElementById('matchMistakes').textContent = 0;
+  document.getElementById('matchComplete').classList.remove('show');
+
+  // Build shuffled card list: terms and defs interleaved then shuffled
+  const items = [];
+  pairs.forEach((p, i) => {
+    items.push({ id: i, type: 'term', text: p.term });
+    items.push({ id: i, type: 'def',  text: p.def  });
+  });
+  // Shuffle
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+  matchCards = items;
+
+  const grid = document.getElementById('matchGrid');
+  grid.innerHTML = '';
+  items.forEach((item, idx) => {
+    const card = document.createElement('div');
+    card.className = 'match-card';
+    card.textContent = item.text;
+    card.dataset.idx = idx;
+    card.dataset.id  = item.id;
+    card.dataset.type = item.type;
+    card.onclick = () => matchSelect(idx);
+    grid.appendChild(card);
+  });
+
+  // Start timer
+  if (matchTimerInterval) clearInterval(matchTimerInterval);
+  matchStartTime = Date.now();
+  matchTimerInterval = setInterval(updateMatchTimer, 1000);
+  updateMatchTimer();
+}
+
+function updateMatchTimer() {
+  const elapsed = Math.floor((Date.now() - matchStartTime) / 1000);
+  const m = Math.floor(elapsed / 60), s = elapsed % 60;
+  document.getElementById('matchTimer').textContent = m + ':' + String(s).padStart(2,'0');
+}
+
+function matchSelect(idx) {
+  const cards = document.querySelectorAll('.match-card');
+  const card = cards[idx];
+  if (card.classList.contains('matched') || card.classList.contains('locked')) return;
+
+  if (matchSelected === null) {
+    matchSelected = idx;
+    card.classList.add('selected');
+  } else {
+    if (matchSelected === idx) {
+      card.classList.remove('selected');
+      matchSelected = null;
+      return;
+    }
+    const prevCard = cards[matchSelected];
+    const a = matchCards[matchSelected], b = matchCards[idx];
+    if (a.id === b.id && a.type !== b.type) {
+      // Match!
+      card.classList.add('matched');
+      prevCard.classList.remove('selected');
+      prevCard.classList.add('matched');
+      matchMatchedCount++;
+      addScore(3);
+      document.getElementById('matchCount').textContent = matchMatchedCount;
+      matchSelected = null;
+      if (matchMatchedCount === matchCards.length / 2) {
+        clearInterval(matchTimerInterval);
+        const elapsed = Math.floor((Date.now() - matchStartTime) / 1000);
+        const m = Math.floor(elapsed / 60), s = elapsed % 60;
+        document.getElementById('matchFinalTime').textContent =
+          `Completed in ${m}:${String(s).padStart(2,'0')} with ${matchMistakeCount} mistake${matchMistakeCount !== 1 ? 's' : ''}`;
+        document.getElementById('matchComplete').classList.add('show');
+      }
+    } else {
+      // No match
+      matchMistakeCount++;
+      document.getElementById('matchMistakes').textContent = matchMistakeCount;
+      card.classList.add('shake');
+      prevCard.classList.add('shake');
+      setTimeout(() => {
+        card.classList.remove('shake', 'selected');
+        prevCard.classList.remove('shake', 'selected');
+      }, 380);
+      matchSelected = null;
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════
+initQuiz();
+dxRender();
+initMatch();
+</script>
+</body>
+</html>
